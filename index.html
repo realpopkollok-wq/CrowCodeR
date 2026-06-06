@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CrowCodeR — Генератор QR-кодов | </title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐦‍⬛</text></svg>">
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            background: #f5f5f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 25px 20px;
+            max-width: 480px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+        .logo-icon { font-size: 2rem; }
+        h1 { font-size: 1.8rem; color: #333; font-weight: 600; }
+        .tabs { display: flex; justify-content: center; gap: 5px; margin-bottom: 18px; }
+        .tab-btn {
+            background: #eee;
+            border: 1px solid #ccc;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            color: #555;
+            transition: 0.2s;
+        }
+        .tab-btn.active { background: #333; color: white; border-color: #333; }
+        .tab-content { display: none; flex-direction: column; gap: 12px; align-items: center; }
+        .tab-content.active { display: flex; }
+        textarea, input[type="url"] {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 0.95rem;
+            min-height: 50px;
+            outline: none;
+            font-family: inherit;
+        }
+        textarea:focus, input[type="url"]:focus { border-color: #888; }
+        .file-label {
+            display: inline-block;
+            padding: 8px 18px;
+            background: #f0f0f0;
+            border: 1px solid #bbb;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            color: #333;
+        }
+        input[type="file"] { display: none; }
+        .preview-img {
+            max-width: 100px;
+            max-height: 100px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            margin-top: 8px;
+        }
+        .settings {
+            display: flex;
+            justify-content: center;
+            margin: 15px 0 10px;
+        }
+        .setting-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        select {
+            padding: 5px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        .generate-btn {
+            padding: 10px 24px;
+            background: #4a4a4a;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 1rem;
+            cursor: pointer;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+        .generate-btn:hover { background: #333; }
+        .qr-result {
+            margin-top: 15px;
+            display: none;
+        }
+        .qr-result.visible { display: block; }
+        #qrcode {
+            display: inline-block;
+            padding: 15px; /* тихая зона */
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .download-btn {
+            background: #2d7d46;
+            color: white;
+            border: none;
+            padding: 8px 22px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            margin-top: 8px;
+        }
+        .download-btn:hover { background: #236334; }
+        .hidden { display: none; }
+        .error-msg { color: #c00; font-size: 0.85rem; margin-top: 5px; }
+        .footer {
+            margin-top: 20px;
+            font-size: 0.8rem;
+            color: #777;
+        }
+        .footer a { color: #555; text-decoration: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <span class="logo-icon">🐦‍⬛</span>
+            <h1>CrowCodeR</h1>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="text">Текст</button>
+            <button class="tab-btn" data-tab="url">Ссылка</button>
+            <button class="tab-btn" data-tab="image">Картинка</button>
+        </div>
+
+        <div id="tab-text" class="tab-content active">
+            <textarea id="text-input" placeholder="Введите текст..."></textarea>
+        </div>
+        <div id="tab-url" class="tab-content">
+            <input type="url" id="url-input" placeholder="https://example.com">
+        </div>
+        <div id="tab-image" class="tab-content">
+            <label for="image-input" class="file-label">Выбрать изображение</label>
+            <input type="file" id="image-input" accept="image/*">
+            <img id="image-preview" class="preview-img hidden" alt="Предпросмотр">
+            <span id="image-error" class="error-msg hidden">Выберите файл изображения.</span>
+        </div>
+
+        <div class="settings">
+            <div class="setting-item">
+                <label for="correction-level">Коррекция ошибок:</label>
+                <select id="correction-level">
+                    <option value="L">L (7%)</option>
+                    <option value="M" selected>M (15%)</option>
+                    <option value="Q">Q (25%)</option>
+                    <option value="H">H (30%)</option>
+                </select>
+            </div>
+        </div>
+
+        <button class="generate-btn" id="generate-btn">Сгенерировать QR-код</button>
+
+        <div class="qr-result" id="qr-result">
+            <div id="qrcode"></div>
+            <button class="download-btn hidden" id="download-btn">Скачать PNG</button>
+        </div>
+
+        <div class="footer">
+            🐦‍⬛ <a href="http://crowcoder-tsk.com" target="_blank"></a>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const tabBtns = document.querySelectorAll('.tab-btn');
+            const tabContents = document.querySelectorAll('.tab-content');
+            const textInput = document.getElementById('text-input');
+            const urlInput = document.getElementById('url-input');
+            const imageInput = document.getElementById('image-input');
+            const imagePreview = document.getElementById('image-preview');
+            const imageError = document.getElementById('image-error');
+            const correctionSelect = document.getElementById('correction-level');
+            const generateBtn = document.getElementById('generate-btn');
+            const qrContainer = document.getElementById('qrcode');
+            const qrResult = document.getElementById('qr-result');
+            const downloadBtn = document.getElementById('download-btn');
+
+            let currentTab = 'text';
+            let qrCodeInstance = null;
+            let lastGeneratedDataUrl = null;
+            const MAX_CAPACITY = { L: 2953, M: 2331, Q: 1663, H: 1273 };
+
+            // Цвета всегда фиксированы — чёрный на белом
+            const COLOR_DARK = "#000000";
+            const COLOR_LIGHT = "#ffffff";
+
+            tabBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const tab = btn.dataset.tab;
+                    tabBtns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    tabContents.forEach(c => c.classList.remove('active'));
+                    document.getElementById(`tab-${tab}`).classList.add('active');
+                    currentTab = tab;
+                    clearQR();
+                });
+            });
+
+            imageInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                imageError.classList.add('hidden');
+                if (!file) { imagePreview.classList.add('hidden'); return; }
+                if (!file.type.startsWith('image/')) {
+                    imageError.classList.remove('hidden');
+                    imagePreview.classList.add('hidden');
+                    imageInput.value = '';
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const compressed = compressImage(img, 200, 200, 0.7);
+                        imagePreview.src = compressed;
+                        imagePreview.classList.remove('hidden');
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+
+            function compressImage(img, maxWidth, maxHeight, quality) {
+                const canvas = document.createElement('canvas');
+                let width = img.width, height = img.height;
+                if (width > maxWidth || height > maxHeight) {
+                    const ratio = Math.min(maxWidth / width, maxHeight / height);
+                    width *= ratio; height *= ratio;
+                }
+                canvas.width = width; canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, width, height);
+                return canvas.toDataURL('image/jpeg', quality);
+            }
+
+            function getByteLength(str) { return new TextEncoder().encode(str).length; }
+
+            generateBtn.addEventListener('click', () => {
+                const level = correctionSelect.value;
+                const maxBytes = MAX_CAPACITY[level];
+                let data = '';
+
+                if (currentTab === 'text') {
+                    data = textInput.value.trim();
+                    if (!data) { alert('Введите текст'); return; }
+                    if (getByteLength(data) > maxBytes) {
+                        alert(`Текст слишком длинный (${getByteLength(data)} байт). Максимум для уровня ${level}: ${maxBytes} байт.`);
+                        return;
+                    }
+                } else if (currentTab === 'url') {
+                    data = urlInput.value.trim();
+                    if (!data) { alert('Введите ссылку'); return; }
+                    if (!data.startsWith('http://') && !data.startsWith('https://')) data = 'https://' + data;
+                    if (getByteLength(data) > maxBytes) {
+                        alert('Ссылка слишком длинная');
+                        return;
+                    }
+                } else if (currentTab === 'image') {
+                    if (!imagePreview.src || imagePreview.classList.contains('hidden')) {
+                        alert('Выберите изображение'); return;
+                    }
+                    data = imagePreview.src;
+                    if (data.length > maxBytes * 1.4) {
+                        alert('Изображение слишком велико для QR-кода с данным уровнем коррекции.');
+                        return;
+                    }
+                }
+
+                clearQR();
+                try {
+                    qrCodeInstance = new QRCode(qrContainer, {
+                        text: data,
+                        width: 220,
+                        height: 220,
+                        colorDark: COLOR_DARK,
+                        colorLight: COLOR_LIGHT,
+                        correctLevel: QRCode.CorrectLevel[level]
+                    });
+                    qrResult.classList.add('visible');
+                    // Устанавливаем цвет фона контейнера, чтобы тихая зона была белой
+                    qrContainer.style.backgroundColor = COLOR_LIGHT;
+                    setTimeout(() => {
+                        const canvas = qrContainer.querySelector('canvas');
+                        if (canvas) {
+                            lastGeneratedDataUrl = canvas.toDataURL('image/png');
+                            downloadBtn.classList.remove('hidden');
+                        }
+                    }, 150);
+                } catch (err) {
+                    alert('Ошибка: ' + (err.message || 'не удалось создать QR-код'));
+                    qrResult.classList.remove('visible');
+                }
+            });
+
+            downloadBtn.addEventListener('click', () => {
+                if (!lastGeneratedDataUrl) return;
+                const link = document.createElement('a');
+                link.download = 'crowcoder-qr.png';
+                link.href = lastGeneratedDataUrl;
+                link.click();
+            });
+
+            function clearQR() {
+                qrContainer.innerHTML = '';
+                qrCodeInstance = null;
+                lastGeneratedDataUrl = null;
+                downloadBtn.classList.add('hidden');
+                qrResult.classList.remove('visible');
+                qrContainer.style.backgroundColor = '';
+            }
+        })();
+    </script>
+</body>
+</html>
